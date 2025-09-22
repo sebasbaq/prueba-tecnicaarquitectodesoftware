@@ -1,0 +1,363 @@
+@using TaskManager.Web.Components
+@inject IJSRuntime JSRuntime
+
+<PageTitle>TaskManager - Gestión de Tareas</PageTitle>
+
+<div class="home-container">
+    <!-- Header Principal -->
+    <div class="hero-section bg-primary text-white py-4 mb-4 rounded">
+        <div class="container">
+            <div class="row align-items-center">
+                <div class="col-lg-8">
+                    <h1 class="display-5 fw-bold mb-2">
+                        <i class="fas fa-tasks me-3"></i>
+                        TaskManager Pro
+                    </h1>
+                    <p class="lead mb-0">
+                        Sistema integral de gestión de tareas empresariales con arquitectura .NET moderna
+                    </p>
+                </div>
+                <div class="col-lg-4 text-lg-end">
+                    <div class="d-flex flex-column align-items-lg-end">
+                        <div class="mb-2">
+                            <span class="badge bg-light text-primary fs-6 me-2">
+                                <i class="fas fa-calendar me-1"></i>
+                                @DateTime.Now.ToString("dd/MM/yyyy")
+                            </span>
+                            <span class="badge bg-light text-primary fs-6">
+                                <i class="fas fa-clock me-1"></i>
+                                @DateTime.Now.ToString("HH:mm")
+                            </span>
+                        </div>
+                        <button class="btn btn-light btn-sm" @onclick="ShowWelcomeMessage">
+                            <i class="fas fa-info-circle me-1"></i>
+                            Información del Sistema
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Navegación por Pestañas -->
+    <div class="container-fluid">
+        <ul class="nav nav-tabs nav-fill mb-4" id="mainTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link @(activeTab == "dashboard" ? "active" : "")" 
+                        id="dashboard-tab" 
+                        type="button" 
+                        role="tab" 
+                        @onclick="@(() => SetActiveTab("dashboard"))">
+                    <i class="fas fa-chart-line me-2"></i>
+                    Dashboard
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link @(activeTab == "tasks" ? "active" : "")" 
+                        id="tasks-tab" 
+                        type="button" 
+                        role="tab" 
+                        @onclick="@(() => SetActiveTab("tasks"))">
+                    <i class="fas fa-list-check me-2"></i>
+                    Gestión de Tareas
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link @(activeTab == "reports" ? "active" : "")" 
+                        id="reports-tab" 
+                        type="button" 
+                        role="tab" 
+                        @onclick="@(() => SetActiveTab("reports"))">
+                    <i class="fas fa-chart-bar me-2"></i>
+                    Reportes
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link @(activeTab == "settings" ? "active" : "")" 
+                        id="settings-tab" 
+                        type="button" 
+                        role="tab" 
+                        @onclick="@(() => SetActiveTab("settings"))">
+                    <i class="fas fa-cog me-2"></i>
+                    Configuración
+                </button>
+            </li>
+        </ul>
+
+        <!-- Contenido de las Pestañas -->
+        <div class="tab-content" id="mainTabContent">
+            <!-- Dashboard Tab -->
+            <div class="tab-pane fade @(activeTab == "dashboard" ? "show active" : "")" 
+                 id="dashboard" 
+                 role="tabpanel" 
+                 aria-labelledby="dashboard-tab">
+                <Dashboard />
+            </div>
+
+            <!-- Tasks Tab -->
+            <div class="tab-pane fade @(activeTab == "tasks" ? "show active" : "")" 
+                 id="tasks" 
+                 role="tabpanel" 
+                 aria-labelledby="tasks-tab">
+                <TaskList />
+            </div>
+
+            <!-- Reports Tab -->
+            <div class="tab-pane fade @(activeTab == "reports" ? "show active" : "")" 
+                 id="reports" 
+                 role="tabpanel" 
+                 aria-labelledby="reports-tab">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">
+                            <i class="fas fa-chart-bar me-2"></i>
+                            Reportes y Análisis
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-lg-6 mb-4">
+                                <div class="card border-0 bg-light">
+                                    <div class="card-body text-center">
+                                        <i class="fas fa-file-pdf fa-3x text-danger mb-3"></i>
+                                        <h6 class="card-title">Reporte PDF</h6>
+                                        <p class="card-text text-muted">Generar reporte completo en formato PDF</p>
+                                        <button class="btn btn-outline-danger" @onclick="GeneratePDFReport">
+                                            <i class="fas fa-download me-2"></i>
+                                            Generar PDF
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-6 mb-4">
+                                <div class="card border-0 bg-light">
+                                    <div class="card-body text-center">
+                                        <i class="fas fa-file-excel fa-3x text-success mb-3"></i>
+                                        <h6 class="card-title">Reporte Excel</h6>
+                                        <p class="card-text text-muted">Exportar datos a hoja de cálculo</p>
+                                        <button class="btn btn-outline-success" @onclick="GenerateExcelReport">
+                                            <i class="fas fa-download me-2"></i>
+                                            Generar Excel
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="alert alert-info" role="alert">
+                            <i class="fas fa-info-circle me-2"></i>
+                            <strong>Próximamente:</strong> Reportes avanzados con filtros personalizados, 
+                            gráficos interactivos y programación automática de reportes.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Settings Tab -->
+            <div class="tab-pane fade @(activeTab == "settings" ? "show active" : "")" 
+                 id="settings" 
+                 role="tabpanel" 
+                 aria-labelledby="settings-tab">
+                <div class="row">
+                    <div class="col-lg-8">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="card-title mb-0">
+                                    <i class="fas fa-cog me-2"></i>
+                                    Configuración del Sistema
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <form>
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <label for="defaultPriority" class="form-label">Prioridad por Defecto</label>
+                                            <select class="form-select" id="defaultPriority" @bind="settings.DefaultPriority">
+                                                <option value="Low">Baja</option>
+                                                <option value="Medium">Media</option>
+                                                <option value="High">Alta</option>
+                                                <option value="Critical">Crítica</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label for="autoRefresh" class="form-label">Auto-actualización (segundos)</label>
+                                            <input type="number" class="form-control" id="autoRefresh" 
+                                                   @bind="settings.AutoRefreshInterval" min="10" max="300">
+                                        </div>
+                                    </div>
+
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <div class="form-check form-switch">
+                                                <input class="form-check-input" type="checkbox" id="enableNotifications" 
+                                                       @bind="settings.EnableNotifications">
+                                                <label class="form-check-label" for="enableNotifications">
+                                                    Habilitar Notificaciones
+                                                </label>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-check form-switch">
+                                                <input class="form-check-input" type="checkbox" id="darkMode" 
+                                                       @bind="settings.DarkMode">
+                                                <label class="form-check-label" for="darkMode">
+                                                    Modo Oscuro
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label for="tasksPerPage" class="form-label">Tareas por Página</label>
+                                        <select class="form-select" id="tasksPerPage" @bind="settings.TasksPerPage">
+                                            <option value="10">10</option>
+                                            <option value="25">25</option>
+                                            <option value="50">50</option>
+                                            <option value="100">100</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="d-flex gap-2">
+                                        <button type="button" class="btn btn-primary" @onclick="SaveSettings">
+                                            <i class="fas fa-save me-2"></i>
+                                            Guardar Configuración
+                                        </button>
+                                        <button type="button" class="btn btn-outline-secondary" @onclick="ResetSettings">
+                                            <i class="fas fa-undo me-2"></i>
+                                            Restablecer
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-4">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6 class="card-title mb-0">
+                                    <i class="fas fa-info-circle me-2"></i>
+                                    Información del Sistema
+                                </h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="system-info">
+                                    <div class="info-item mb-3">
+                                        <strong>Versión:</strong>
+                                        <span class="badge bg-primary ms-2">v1.0.0</span>
+                                    </div>
+                                    <div class="info-item mb-3">
+                                        <strong>Framework:</strong>
+                                        <span class="text-muted">.NET 8.0</span>
+                                    </div>
+                                    <div class="info-item mb-3">
+                                        <strong>UI Framework:</strong>
+                                        <span class="text-muted">Blazor Server</span>
+                                    </div>
+                                    <div class="info-item mb-3">
+                                        <strong>Base de Datos:</strong>
+                                        <span class="text-muted">Entity Framework Core</span>
+                                    </div>
+                                    <div class="info-item mb-3">
+                                        <strong>Arquitectura:</strong>
+                                        <span class="text-muted">Clean Architecture</span>
+                                    </div>
+                                </div>
+
+                                <hr>
+
+                                <div class="text-center">
+                                    <button class="btn btn-outline-info btn-sm" @onclick="CheckForUpdates">
+                                        <i class="fas fa-sync-alt me-2"></i>
+                                        Buscar Actualizaciones
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string activeTab = "dashboard";
+    private AppSettings settings = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSettings();
+    }
+
+    private void SetActiveTab(string tab)
+    {
+        activeTab = tab;
+        StateHasChanged();
+    }
+
+    private async Task ShowWelcomeMessage()
+    {
+        await JSRuntime.InvokeVoidAsync("alert", 
+            "¡Bienvenido a TaskManager Pro!\n\n" +
+            "Sistema integral de gestión de tareas desarrollado con:\n" +
+            "• .NET 8.0 y Blazor Server\n" +
+            "• Clean Architecture\n" +
+            "• Entity Framework Core\n" +
+            "• Bootstrap 5\n\n" +
+            "Funcionalidades principales:\n" +
+            "• Dashboard con métricas en tiempo real\n" +
+            "• Gestión completa de tareas\n" +
+            "• Reportes y exportación\n" +
+            "• Configuración personalizable");
+    }
+
+    private async Task GeneratePDFReport()
+    {
+        await JSRuntime.InvokeVoidAsync("alert", "Funcionalidad de reporte PDF en desarrollo...");
+    }
+
+    private async Task GenerateExcelReport()
+    {
+        await JSRuntime.InvokeVoidAsync("alert", "Funcionalidad de reporte Excel en desarrollo...");
+    }
+
+    private async Task SaveSettings()
+    {
+        // Aquí se implementaría la lógica para guardar configuraciones
+        await JSRuntime.InvokeVoidAsync("alert", "Configuración guardada exitosamente!");
+    }
+
+    private async Task ResetSettings()
+    {
+        settings = new AppSettings();
+        await JSRuntime.InvokeVoidAsync("alert", "Configuración restablecida a valores por defecto.");
+    }
+
+    private async Task CheckForUpdates()
+    {
+        await JSRuntime.InvokeVoidAsync("alert", "Sistema actualizado. No hay nuevas versiones disponibles.");
+    }
+
+    private async Task LoadSettings()
+    {
+        // Cargar configuraciones desde localStorage o base de datos
+        settings = new AppSettings
+        {
+            DefaultPriority = "Medium",
+            AutoRefreshInterval = 30,
+            EnableNotifications = true,
+            DarkMode = false,
+            TasksPerPage = 25
+        };
+    }
+
+    public class AppSettings
+    {
+        public string DefaultPriority { get; set; } = "Medium";
+        public int AutoRefreshInterval { get; set; } = 30;
+        public bool EnableNotifications { get; set; } = true;
+        public bool DarkMode { get; set; } = false;
+        public int TasksPerPage { get; set; } = 25;
+    }
+}

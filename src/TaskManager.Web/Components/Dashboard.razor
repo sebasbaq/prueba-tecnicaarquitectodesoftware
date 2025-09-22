@@ -1,0 +1,505 @@
+@using TaskManager.Application.Interfaces
+@using TaskManager.Domain.Entities
+@using TaskManager.Domain.Enums
+@inject ITaskService TaskService
+@inject IJSRuntime JSRuntime
+
+<div class="dashboard-container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0">
+            <i class="fas fa-chart-line me-2"></i>
+            Dashboard de Tareas
+        </h2>
+        <button class="btn btn-outline-primary" @onclick="RefreshData">
+            <i class="fas fa-sync-alt me-2"></i>
+            Actualizar
+        </button>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando estadísticas...</span>
+            </div>
+            <p class="mt-2">Cargando datos del dashboard...</p>
+        </div>
+    }
+    else if (statistics != null)
+    {
+        <!-- Tarjetas de Estadísticas Principales -->
+        <div class="row mb-4">
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="card stat-card bg-primary text-white h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h3 class="card-title mb-1">@statistics.TotalTasks</h3>
+                                <p class="card-text mb-0">Total de Tareas</p>
+                            </div>
+                            <div class="stat-icon">
+                                <i class="fas fa-tasks fa-2x"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="card stat-card bg-warning text-dark h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h3 class="card-title mb-1">@statistics.PendingTasks</h3>
+                                <p class="card-text mb-0">Pendientes</p>
+                            </div>
+                            <div class="stat-icon">
+                                <i class="fas fa-clock fa-2x"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="card stat-card bg-info text-white h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h3 class="card-title mb-1">@statistics.InProgressTasks</h3>
+                                <p class="card-text mb-0">En Progreso</p>
+                            </div>
+                            <div class="stat-icon">
+                                <i class="fas fa-spinner fa-2x"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="card stat-card bg-success text-white h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h3 class="card-title mb-1">@statistics.CompletedTasks</h3>
+                                <p class="card-text mb-0">Completadas</p>
+                            </div>
+                            <div class="stat-icon">
+                                <i class="fas fa-check-circle fa-2x"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Métricas Adicionales -->
+        <div class="row mb-4">
+            <div class="col-lg-4 col-md-6 mb-3">
+                <div class="card h-100">
+                    <div class="card-header">
+                        <h6 class="card-title mb-0">
+                            <i class="fas fa-percentage me-2"></i>
+                            Tasa de Finalización
+                        </h6>
+                    </div>
+                    <div class="card-body text-center">
+                        <div class="progress-circle mb-3">
+                            <div class="progress-circle-inner">
+                                <span class="progress-percentage">@statistics.CompletionRate%</span>
+                            </div>
+                            <svg class="progress-ring" width="120" height="120">
+                                <circle class="progress-ring-circle" 
+                                        stroke="#e9ecef" 
+                                        stroke-width="8" 
+                                        fill="transparent" 
+                                        r="52" 
+                                        cx="60" 
+                                        cy="60"/>
+                                <circle class="progress-ring-circle progress-ring-fill" 
+                                        stroke="#28a745" 
+                                        stroke-width="8" 
+                                        fill="transparent" 
+                                        r="52" 
+                                        cx="60" 
+                                        cy="60"
+                                        style="stroke-dasharray: @GetCircumference(); stroke-dashoffset: @GetStrokeDashOffset(statistics.CompletionRate);"/>
+                            </svg>
+                        </div>
+                        <p class="text-muted mb-0">Tareas completadas del total</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-4 col-md-6 mb-3">
+                <div class="card h-100">
+                    <div class="card-header">
+                        <h6 class="card-title mb-0">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            Tareas Críticas
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row text-center">
+                            <div class="col-6">
+                                <h4 class="text-danger">@statistics.OverdueTasks</h4>
+                                <small class="text-muted">Vencidas</small>
+                            </div>
+                            <div class="col-6">
+                                <h4 class="text-warning">@statistics.CriticalPriorityTasks</h4>
+                                <small class="text-muted">Críticas</small>
+                            </div>
+                        </div>
+                        <div class="mt-3">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <small>Prioridad Alta</small>
+                                <small>@statistics.HighPriorityTasks</small>
+                            </div>
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar bg-warning" 
+                                     style="width: @GetPercentage(statistics.HighPriorityTasks, statistics.TotalTasks)%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-4 col-md-12 mb-3">
+                <div class="card h-100">
+                    <div class="card-header">
+                        <h6 class="card-title mb-0">
+                            <i class="fas fa-chart-pie me-2"></i>
+                            Distribución por Estado
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="status-distribution">
+                            <div class="status-item mb-2">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="status-label">
+                                        <span class="status-dot bg-warning"></span>
+                                        Pendientes
+                                    </span>
+                                    <span class="status-count">@statistics.PendingTasks</span>
+                                </div>
+                                <div class="progress" style="height: 4px;">
+                                    <div class="progress-bar bg-warning" 
+                                         style="width: @GetPercentage(statistics.PendingTasks, statistics.TotalTasks)%"></div>
+                                </div>
+                            </div>
+
+                            <div class="status-item mb-2">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="status-label">
+                                        <span class="status-dot bg-info"></span>
+                                        En Progreso
+                                    </span>
+                                    <span class="status-count">@statistics.InProgressTasks</span>
+                                </div>
+                                <div class="progress" style="height: 4px;">
+                                    <div class="progress-bar bg-info" 
+                                         style="width: @GetPercentage(statistics.InProgressTasks, statistics.TotalTasks)%"></div>
+                                </div>
+                            </div>
+
+                            <div class="status-item mb-2">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="status-label">
+                                        <span class="status-dot bg-success"></span>
+                                        Completadas
+                                    </span>
+                                    <span class="status-count">@statistics.CompletedTasks</span>
+                                </div>
+                                <div class="progress" style="height: 4px;">
+                                    <div class="progress-bar bg-success" 
+                                         style="width: @GetPercentage(statistics.CompletedTasks, statistics.TotalTasks)%"></div>
+                                </div>
+                            </div>
+
+                            <div class="status-item">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="status-label">
+                                        <span class="status-dot bg-secondary"></span>
+                                        Canceladas
+                                    </span>
+                                    <span class="status-count">@statistics.CancelledTasks</span>
+                                </div>
+                                <div class="progress" style="height: 4px;">
+                                    <div class="progress-bar bg-secondary" 
+                                         style="width: @GetPercentage(statistics.CancelledTasks, statistics.TotalTasks)%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tareas Próximas a Vencer -->
+        <div class="row">
+            <div class="col-lg-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-header">
+                        <h6 class="card-title mb-0">
+                            <i class="fas fa-calendar-exclamation me-2"></i>
+                            Próximas a Vencer (7 días)
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        @if (tasksDueSoon?.Any() == true)
+                        {
+                            @foreach (var task in tasksDueSoon.Take(5))
+                            {
+                                <div class="task-item mb-3 p-2 border rounded">
+                                    <div class="d-flex justify-content-between align-items-start">
+                                        <div class="flex-grow-1">
+                                            <h6 class="mb-1">@task.Title</h6>
+                                            <small class="text-muted">
+                                                <i class="fas fa-calendar me-1"></i>
+                                                @task.DueDate?.ToString("dd/MM/yyyy")
+                                                @if (task.DueDate.HasValue)
+                                                {
+                                                    var daysLeft = (task.DueDate.Value - DateTime.UtcNow).Days;
+                                                    <span class="ms-2 badge @(daysLeft <= 1 ? "bg-danger" : daysLeft <= 3 ? "bg-warning" : "bg-info")">
+                                                        @(daysLeft == 0 ? "Hoy" : daysLeft == 1 ? "Mañana" : $"{daysLeft} días")
+                                                    </span>
+                                                }
+                                            </small>
+                                        </div>
+                                        <span class="badge @GetPriorityBadgeClass(task.Priority)">
+                                            @GetPriorityText(task.Priority)
+                                        </span>
+                                    </div>
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            <div class="text-center text-muted py-3">
+                                <i class="fas fa-check-circle fa-2x mb-2"></i>
+                                <p class="mb-0">No hay tareas próximas a vencer</p>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-header">
+                        <h6 class="card-title mb-0">
+                            <i class="fas fa-exclamation-circle me-2"></i>
+                            Tareas Vencidas
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        @if (overdueTasks?.Any() == true)
+                        {
+                            @foreach (var task in overdueTasks.Take(5))
+                            {
+                                <div class="task-item mb-3 p-2 border border-danger rounded">
+                                    <div class="d-flex justify-content-between align-items-start">
+                                        <div class="flex-grow-1">
+                                            <h6 class="mb-1 text-danger">@task.Title</h6>
+                                            <small class="text-muted">
+                                                <i class="fas fa-calendar-times me-1"></i>
+                                                Venció: @task.DueDate?.ToString("dd/MM/yyyy")
+                                                @if (task.DueDate.HasValue)
+                                                {
+                                                    var daysOverdue = (DateTime.UtcNow - task.DueDate.Value).Days;
+                                                    <span class="ms-2 badge bg-danger">
+                                                        @(daysOverdue == 0 ? "Hoy" : $"{daysOverdue} días atrás")
+                                                    </span>
+                                                }
+                                            </small>
+                                        </div>
+                                        <span class="badge @GetPriorityBadgeClass(task.Priority)">
+                                            @GetPriorityText(task.Priority)
+                                        </span>
+                                    </div>
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            <div class="text-center text-muted py-3">
+                                <i class="fas fa-smile fa-2x mb-2"></i>
+                                <p class="mb-0">¡No hay tareas vencidas!</p>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="text-center py-5">
+            <i class="fas fa-exclamation-triangle fa-3x text-warning mb-3"></i>
+            <h5 class="text-muted">Error al cargar estadísticas</h5>
+            <button class="btn btn-primary" @onclick="RefreshData">
+                <i class="fas fa-sync-alt me-2"></i>
+                Reintentar
+            </button>
+        </div>
+    }
+</div>
+
+@code {
+    private TaskStatistics? statistics;
+    private List<TaskItem>? tasksDueSoon;
+    private List<TaskItem>? overdueTasks;
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDashboardData();
+    }
+
+    private async Task LoadDashboardData()
+    {
+        try
+        {
+            isLoading = true;
+            
+            // Cargar estadísticas
+            statistics = await TaskService.GetTaskStatisticsAsync();
+            
+            // Cargar tareas próximas a vencer
+            tasksDueSoon = (await TaskService.GetTasksDueSoonAsync(7)).ToList();
+            
+            // Cargar tareas vencidas
+            overdueTasks = (await TaskService.GetOverdueTasksAsync()).ToList();
+        }
+        catch (Exception ex)
+        {
+            await JSRuntime.InvokeVoidAsync("console.error", "Error loading dashboard data:", ex.Message);
+            statistics = null;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task RefreshData()
+    {
+        await LoadDashboardData();
+        StateHasChanged();
+    }
+
+    private double GetPercentage(int value, int total)
+    {
+        return total > 0 ? Math.Round((double)value / total * 100, 1) : 0;
+    }
+
+    private double GetCircumference()
+    {
+        return 2 * Math.PI * 52; // radio = 52
+    }
+
+    private double GetStrokeDashOffset(double percentage)
+    {
+        var circumference = GetCircumference();
+        return circumference - (percentage / 100 * circumference);
+    }
+
+    private string GetPriorityBadgeClass(TaskPriority priority)
+    {
+        return priority switch
+        {
+            TaskPriority.Low => "bg-light text-dark",
+            TaskPriority.Medium => "bg-primary text-white",
+            TaskPriority.High => "bg-warning text-dark",
+            TaskPriority.Critical => "bg-danger text-white",
+            _ => "bg-light text-dark"
+        };
+    }
+
+    private string GetPriorityText(TaskPriority priority)
+    {
+        return priority switch
+        {
+            TaskPriority.Low => "Baja",
+            TaskPriority.Medium => "Media",
+            TaskPriority.High => "Alta",
+            TaskPriority.Critical => "Crítica",
+            _ => priority.ToString()
+        };
+    }
+}
+
+<style>
+    .dashboard-container {
+        padding: 1rem;
+    }
+
+    .stat-card {
+        transition: transform 0.2s ease-in-out;
+        border: none;
+    }
+
+    .stat-card:hover {
+        transform: translateY(-2px);
+    }
+
+    .stat-icon {
+        opacity: 0.8;
+    }
+
+    .progress-circle {
+        position: relative;
+        display: inline-block;
+    }
+
+    .progress-circle-inner {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        text-align: center;
+    }
+
+    .progress-percentage {
+        font-size: 1.5rem;
+        font-weight: bold;
+        color: #28a745;
+    }
+
+    .progress-ring {
+        transform: rotate(-90deg);
+    }
+
+    .progress-ring-circle {
+        transition: stroke-dashoffset 0.5s ease-in-out;
+    }
+
+    .status-dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        margin-right: 8px;
+    }
+
+    .status-item {
+        font-size: 0.9rem;
+    }
+
+    .task-item {
+        transition: background-color 0.2s ease-in-out;
+    }
+
+    .task-item:hover {
+        background-color: #f8f9fa;
+    }
+
+    .progress {
+        border-radius: 10px;
+    }
+
+    .progress-bar {
+        border-radius: 10px;
+    }
+</style>

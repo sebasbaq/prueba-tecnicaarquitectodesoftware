@@ -1,0 +1,419 @@
+@using TaskManager.Application.Interfaces
+@using TaskManager.Domain.Entities
+@using TaskManager.Domain.Enums
+@inject ITaskService TaskService
+@inject IJSRuntime JSRuntime
+
+<div class="task-list-container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="mb-0">
+            <i class="fas fa-tasks me-2"></i>
+            Gestión de Tareas
+        </h3>
+        <button class="btn btn-primary" @onclick="ShowCreateModal">
+            <i class="fas fa-plus me-2"></i>
+            Nueva Tarea
+        </button>
+    </div>
+
+    <!-- Filtros -->
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <div class="input-group">
+                <span class="input-group-text">
+                    <i class="fas fa-search"></i>
+                </span>
+                <input type="text" class="form-control" placeholder="Buscar tareas..." 
+                       @bind="searchTerm" @onkeyup="OnSearchChanged" />
+            </div>
+        </div>
+        <div class="col-md-3">
+            <select class="form-select" value="@selectedStatus" @onchange="OnStatusChanged">
+                <option value="">Todos los estados</option>
+                        <option value="@Domain.Enums.TaskStatus.Pending">Pendiente</option>
+                        <option value="@Domain.Enums.TaskStatus.InProgress">En Progreso</option>
+                        <option value="@Domain.Enums.TaskStatus.Completed">Completada</option>
+                        <option value="@Domain.Enums.TaskStatus.Cancelled">Cancelada</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <select class="form-select" value="@selectedPriority" @onchange="OnPriorityChanged">
+                <option value="">Todas las prioridades</option>
+                <option value="@TaskPriority.Low">Baja</option>
+                <option value="@TaskPriority.Medium">Media</option>
+                <option value="@TaskPriority.High">Alta</option>
+                <option value="@TaskPriority.Critical">Crítica</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button class="btn btn-outline-secondary w-100" @onclick="ClearFilters">
+                <i class="fas fa-times me-1"></i>
+                Limpiar
+            </button>
+        </div>
+    </div>
+
+    <!-- Lista de Tareas -->
+    @if (isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando...</span>
+            </div>
+            <p class="mt-2">Cargando tareas...</p>
+        </div>
+    }
+    else if (filteredTasks?.Any() == true)
+    {
+        <div class="row">
+            @foreach (var task in filteredTasks)
+            {
+                <div class="col-lg-6 col-xl-4 mb-4">
+                    <div class="card task-card h-100 @GetTaskCardClass(task)">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <span class="badge @GetStatusBadgeClass(task.Status)">
+                                @GetStatusText(task.Status)
+                            </span>
+                            <span class="badge @GetPriorityBadgeClass(task.Priority)">
+                                @GetPriorityText(task.Priority)
+                            </span>
+                        </div>
+                        <div class="card-body">
+                            <h6 class="card-title">@task.Title</h6>
+                            <p class="card-text text-muted small">
+                                @(string.IsNullOrEmpty(task.Description) ? "Sin descripción" : 
+                                  (task.Description.Length > 100 ? task.Description.Substring(0, 100) + "..." : task.Description))
+                            </p>
+                            
+                            @if (task.DueDate.HasValue)
+                            {
+                                <div class="mb-2">
+                                    <small class="text-muted">
+                                        <i class="fas fa-calendar-alt me-1"></i>
+                                        Vence: @task.DueDate.Value.ToString("dd/MM/yyyy")
+                                        @if (task.IsOverdue)
+                                        {
+                                            <span class="text-danger ms-1">(Vencida)</span>
+                                        }
+                                    </small>
+                                </div>
+                            }
+
+                            @if (task.AssignedUser != null)
+                            {
+                                <div class="mb-2">
+                                    <small class="text-muted">
+                                        <i class="fas fa-user me-1"></i>
+                                        Asignada a: @task.AssignedUser.FullName
+                                    </small>
+                                </div>
+                            }
+
+                            <!-- Barra de Progreso -->
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <small class="text-muted">Progreso</small>
+                                    <small class="text-muted">@task.ProgressPercentage%</small>
+                                </div>
+                                <div class="progress" style="height: 6px;">
+                                    <div class="progress-bar @GetProgressBarClass(task.ProgressPercentage)" 
+                                         role="progressbar" 
+                                         style="width: @task.ProgressPercentage%"
+                                         aria-valuenow="@task.ProgressPercentage" 
+                                         aria-valuemin="0" 
+                                         aria-valuemax="100">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-footer bg-transparent">
+                            <div class="btn-group w-100" role="group">
+                                <button class="btn btn-sm btn-outline-primary" @onclick="() => EditTask(task)">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-success" @onclick="() => ChangeStatus(task)" 
+                                        disabled="@(task.Status == TaskManager.Domain.Enums.TaskStatus.Completed)">
+                                    <i class="fas fa-check"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteTask(task)">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="text-center py-5">
+            <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+            <h5 class="text-muted">No hay tareas disponibles</h5>
+            <p class="text-muted">Crea tu primera tarea para comenzar</p>
+            <button class="btn btn-primary" @onclick="ShowCreateModal">
+                <i class="fas fa-plus me-2"></i>
+                Crear Primera Tarea
+            </button>
+        </div>
+    }
+</div>
+
+<!-- Modal para Crear/Editar Tarea -->
+<TaskModal @ref="taskModal" 
+           OnTaskSaved="OnTaskSaved" 
+           OnTaskDeleted="OnTaskDeleted" />
+
+@code {
+    private List<TaskItem>? tasks;
+    private List<TaskItem>? filteredTasks;
+    private bool isLoading = true;
+    private string searchTerm = string.Empty;
+    private string selectedStatus = string.Empty;
+    private string selectedPriority = string.Empty;
+    private TaskModal? taskModal;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadTasks();
+    }
+
+    private async Task LoadTasks()
+    {
+        try
+        {
+            isLoading = true;
+            tasks = (await TaskService.GetAllTasksAsync()).ToList();
+            ApplyFilters();
+        }
+        catch (Exception ex)
+        {
+            await JSRuntime.InvokeVoidAsync("console.error", "Error loading tasks:", ex.Message);
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void ApplyFilters()
+    {
+        if (tasks == null)
+        {
+            filteredTasks = new List<TaskItem>();
+            return;
+        }
+
+        filteredTasks = tasks.ToList();
+
+        // Filtro por búsqueda
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            var term = searchTerm.ToLower();
+            filteredTasks = filteredTasks.Where(t => 
+                t.Title.ToLower().Contains(term) || 
+                (t.Description != null && t.Description.ToLower().Contains(term))).ToList();
+        }
+
+        // Filtro por estado
+        if (!string.IsNullOrEmpty(selectedStatus) && Enum.TryParse<TaskManager.Domain.Enums.TaskStatus>(selectedStatus, out var status))
+        {
+            filteredTasks = filteredTasks.Where(t => t.Status == status).ToList();
+        }
+
+        // Filtro por prioridad
+        if (!string.IsNullOrEmpty(selectedPriority) && Enum.TryParse<TaskPriority>(selectedPriority, out var priority))
+        {
+            filteredTasks = filteredTasks.Where(t => t.Priority == priority).ToList();
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task OnSearchChanged()
+    {
+        await Task.Delay(300); // Debounce
+        ApplyFilters();
+    }
+
+    private void OnFilterChanged()
+    {
+        ApplyFilters();
+    }
+
+    private void OnStatusChanged(ChangeEventArgs e)
+    {
+        selectedStatus = e.Value?.ToString() ?? string.Empty;
+        ApplyFilters();
+    }
+
+    private void OnPriorityChanged(ChangeEventArgs e)
+    {
+        selectedPriority = e.Value?.ToString() ?? string.Empty;
+        ApplyFilters();
+    }
+
+    private void ClearFilters()
+    {
+        searchTerm = string.Empty;
+        selectedStatus = string.Empty;
+        selectedPriority = string.Empty;
+        ApplyFilters();
+    }
+
+    private void ShowCreateModal()
+    {
+        taskModal?.ShowCreateModal();
+    }
+
+    private void EditTask(TaskItem task)
+    {
+        taskModal?.ShowEditModal(task);
+    }
+
+    private async Task ChangeStatus(TaskItem task)
+    {
+        try
+        {
+            var newStatus = task.Status switch
+            {
+                Domain.Enums.TaskStatus.Pending => Domain.Enums.TaskStatus.InProgress,
+                Domain.Enums.TaskStatus.InProgress => Domain.Enums.TaskStatus.Completed,
+                _ => task.Status
+            };
+
+            if (newStatus != task.Status)
+            {
+                await TaskService.ChangeTaskStatusAsync(task.Id, newStatus);
+                await LoadTasks();
+            }
+        }
+        catch (Exception ex)
+        {
+            await JSRuntime.InvokeVoidAsync("alert", $"Error al cambiar estado: {ex.Message}");
+        }
+    }
+
+    private async Task DeleteTask(TaskItem task)
+    {
+        var confirmed = await JSRuntime.InvokeAsync<bool>("confirm", 
+            $"¿Estás seguro de que deseas eliminar la tarea '{task.Title}'?");
+        
+        if (confirmed)
+        {
+            try
+            {
+                await TaskService.DeleteTaskAsync(task.Id);
+                await LoadTasks();
+            }
+            catch (Exception ex)
+            {
+                await JSRuntime.InvokeVoidAsync("alert", $"Error al eliminar tarea: {ex.Message}");
+            }
+        }
+    }
+
+    private async Task OnTaskSaved()
+    {
+        await LoadTasks();
+    }
+
+    private async Task OnTaskDeleted()
+    {
+        await LoadTasks();
+    }
+
+    // Métodos de utilidad para estilos
+    private string GetTaskCardClass(TaskItem task)
+    {
+        return task.IsOverdue ? "border-danger" : 
+               task.Status == Domain.Enums.TaskStatus.Completed ? "border-success" : 
+               "border-light";
+    }
+
+    private string GetStatusBadgeClass(Domain.Enums.TaskStatus status)
+    {
+        return status switch
+        {
+            Domain.Enums.TaskStatus.Pending => "bg-warning text-dark",
+            Domain.Enums.TaskStatus.InProgress => "bg-info text-white",
+            Domain.Enums.TaskStatus.Completed => "bg-success text-white",
+            Domain.Enums.TaskStatus.Cancelled => "bg-secondary text-white",
+            _ => "bg-light text-dark"
+        };
+    }
+
+    private string GetPriorityBadgeClass(TaskPriority priority)
+    {
+        return priority switch
+        {
+            TaskPriority.Low => "bg-light text-dark",
+            TaskPriority.Medium => "bg-primary text-white",
+            TaskPriority.High => "bg-warning text-dark",
+            TaskPriority.Critical => "bg-danger text-white",
+            _ => "bg-light text-dark"
+        };
+    }
+
+    private string GetProgressBarClass(int progress)
+    {
+        return progress switch
+        {
+            >= 80 => "bg-success",
+            >= 60 => "bg-info",
+            >= 40 => "bg-warning",
+            _ => "bg-danger"
+        };
+    }
+
+    private string GetStatusText(Domain.Enums.TaskStatus status)
+    {
+        return status switch
+        {
+            Domain.Enums.TaskStatus.Pending => "Pendiente",
+            Domain.Enums.TaskStatus.InProgress => "En Progreso",
+            Domain.Enums.TaskStatus.Completed => "Completada",
+            Domain.Enums.TaskStatus.Cancelled => "Cancelada",
+            _ => status.ToString()
+        };
+    }
+
+    private string GetPriorityText(TaskPriority priority)
+    {
+        return priority switch
+        {
+            TaskPriority.Low => "Baja",
+            TaskPriority.Medium => "Media",
+            TaskPriority.High => "Alta",
+            TaskPriority.Critical => "Crítica",
+            _ => priority.ToString()
+        };
+    }
+}
+
+<style>
+    .task-card {
+        transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+    }
+
+    .task-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+
+    .task-list-container {
+        padding: 1rem;
+    }
+
+    .progress {
+        border-radius: 10px;
+    }
+
+    .progress-bar {
+        border-radius: 10px;
+    }
+
+    .btn-group .btn {
+        flex: 1;
+    }
+</style>

@@ -1,0 +1,414 @@
+@using TaskManager.Application.Interfaces
+@using TaskManager.Domain.Entities
+@using TaskManager.Domain.Enums
+@using System.ComponentModel.DataAnnotations
+@inject ITaskService TaskService
+@inject IJSRuntime JSRuntime
+
+<!-- Modal -->
+<div class="modal fade @(isVisible ? "show" : "")" 
+     style="display: @(isVisible ? "block" : "none")" 
+     tabindex="-1" 
+     aria-labelledby="taskModalLabel" 
+     aria-hidden="@(!isVisible)">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="taskModalLabel">
+                    <i class="fas @(isEditMode ? "fa-edit" : "fa-plus") me-2"></i>
+                    @(isEditMode ? "Editar Tarea" : "Nueva Tarea")
+                </h5>
+                <button type="button" class="btn-close" @onclick="CloseModal" aria-label="Close"></button>
+            </div>
+            
+            <EditForm Model="taskModel" OnValidSubmit="SaveTask">
+                <DataAnnotationsValidator />
+                
+                <div class="modal-body">
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            @errorMessage
+                            <button type="button" class="btn-close" @onclick="() => errorMessage = string.Empty"></button>
+                        </div>
+                    }
+
+                    <div class="row">
+                        <!-- Título -->
+                        <div class="col-12 mb-3">
+                            <label for="title" class="form-label">
+                                Título <span class="text-danger">*</span>
+                            </label>
+                            <InputText id="title" 
+                                      class="form-control" 
+                                      @bind-Value="taskModel.Title" 
+                                      placeholder="Ingrese el título de la tarea" />
+                            <ValidationMessage For="@(() => taskModel.Title)" class="text-danger" />
+                        </div>
+
+                        <!-- Descripción -->
+                        <div class="col-12 mb-3">
+                            <label for="description" class="form-label">Descripción</label>
+                            <InputTextArea id="description" 
+                                          class="form-control" 
+                                          rows="3"
+                                          @bind-Value="taskModel.Description" 
+                                          placeholder="Descripción detallada de la tarea (opcional)" />
+                            <ValidationMessage For="@(() => taskModel.Description)" class="text-danger" />
+                        </div>
+
+                        <!-- Estado y Prioridad -->
+                        <div class="col-md-6 mb-3">
+                            <label for="status" class="form-label">Estado</label>
+                            <InputSelect id="status" class="form-select" @bind-Value="taskModel.Status">
+                                <option value="@Domain.Enums.TaskStatus.Pending">Pendiente</option>
+                                <option value="@Domain.Enums.TaskStatus.InProgress">En Progreso</option>
+                                <option value="@Domain.Enums.TaskStatus.Completed">Completada</option>
+                                <option value="@Domain.Enums.TaskStatus.Cancelled">Cancelada</option>
+                            </InputSelect>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label for="priority" class="form-label">Prioridad</label>
+                            <InputSelect id="priority" class="form-select" @bind-Value="taskModel.Priority">
+                                <option value="@TaskPriority.Low">Baja</option>
+                                <option value="@TaskPriority.Medium">Media</option>
+                                <option value="@TaskPriority.High">Alta</option>
+                                <option value="@TaskPriority.Critical">Crítica</option>
+                            </InputSelect>
+                        </div>
+
+                        <!-- Fecha límite y Progreso -->
+                        <div class="col-md-6 mb-3">
+                            <label for="dueDate" class="form-label">Fecha Límite</label>
+                            <InputDate id="dueDate" 
+                                      class="form-control" 
+                                      @bind-Value="taskModel.DueDate" />
+                            <ValidationMessage For="@(() => taskModel.DueDate)" class="text-danger" />
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label for="progress" class="form-label">
+                                Progreso (@taskModel.ProgressPercentage%)
+                            </label>
+                            <input type="range" 
+                                   id="progress"
+                                   class="form-range" 
+                                   min="0" 
+                                   max="100" 
+                                   step="5"
+                                   @bind="taskModel.ProgressPercentage" 
+                                   @oninput="OnProgressChanged" />
+                            <div class="d-flex justify-content-between">
+                                <small class="text-muted">0%</small>
+                                <small class="text-muted">50%</small>
+                                <small class="text-muted">100%</small>
+                            </div>
+                        </div>
+
+                        <!-- Usuario Asignado -->
+                        <div class="col-12 mb-3">
+                            <label for="assignedUser" class="form-label">Usuario Asignado</label>
+                            <InputSelect id="assignedUser" class="form-select" @bind-Value="taskModel.AssignedUserId">
+                                <option value="">Sin asignar</option>
+                                @if (availableUsers != null)
+                                {
+                                    @foreach (var user in availableUsers)
+                                    {
+                                        <option value="@user.Id">@user.FullName (@user.Email)</option>
+                                    }
+                                }
+                            </InputSelect>
+                        </div>
+
+                        <!-- Notas -->
+                        <div class="col-12 mb-3">
+                            <label for="notes" class="form-label">Notas Adicionales</label>
+                            <InputTextArea id="notes" 
+                                          class="form-control" 
+                                          rows="2"
+                                          @bind-Value="taskModel.Notes" 
+                                          placeholder="Notas o comentarios adicionales" />
+                        </div>
+
+                        <!-- Información de fechas (solo en modo edición) -->
+                        @if (isEditMode && originalTask != null)
+                        {
+                            <div class="col-12">
+                                <div class="card bg-light">
+                                    <div class="card-body py-2">
+                                        <div class="row">
+                                            <div class="col-md-4">
+                                                <small class="text-muted">
+                                                    <i class="fas fa-calendar-plus me-1"></i>
+                                                    Creada: @originalTask.CreatedAt.ToString("dd/MM/yyyy HH:mm")
+                                                </small>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <small class="text-muted">
+                                                    <i class="fas fa-calendar-edit me-1"></i>
+                                                    Actualizada: @originalTask.UpdatedAt.ToString("dd/MM/yyyy HH:mm")
+                                                </small>
+                                            </div>
+                                            @if (originalTask.CompletedAt.HasValue)
+                                            {
+                                                <div class="col-md-4">
+                                                    <small class="text-muted">
+                                                        <i class="fas fa-calendar-check me-1"></i>
+                                                        Completada: @originalTask.CompletedAt.Value.ToString("dd/MM/yyyy HH:mm")
+                                                    </small>
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="CloseModal">
+                        <i class="fas fa-times me-2"></i>
+                        Cancelar
+                    </button>
+                    
+                    @if (isEditMode)
+                    {
+                        <button type="button" class="btn btn-danger me-2" @onclick="DeleteTask">
+                            <i class="fas fa-trash me-2"></i>
+                            Eliminar
+                        </button>
+                    }
+                    
+                    <button type="submit" class="btn btn-primary" disabled="@isSaving">
+                        @if (isSaving)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                        }
+                        else
+                        {
+                            <i class="fas @(isEditMode ? "fa-save" : "fa-plus") me-2"></i>
+                        }
+                        @(isEditMode ? "Guardar Cambios" : "Crear Tarea")
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+<!-- Backdrop -->
+@if (isVisible)
+{
+    <div class="modal-backdrop fade show" @onclick="CloseModal"></div>
+}
+
+@code {
+    [Parameter] public EventCallback OnTaskSaved { get; set; }
+    [Parameter] public EventCallback OnTaskDeleted { get; set; }
+
+    private bool isVisible = false;
+    private bool isEditMode = false;
+    private bool isSaving = false;
+    private string errorMessage = string.Empty;
+    private TaskItem? originalTask;
+    private TaskModel taskModel = new();
+    private List<User>? availableUsers;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadUsers();
+    }
+
+    private async Task LoadUsers()
+    {
+        try
+        {
+            // Por ahora usamos usuarios de ejemplo, en una implementación real
+            // esto vendría de un servicio de usuarios
+            availableUsers = new List<User>
+            {
+                new User { Id = 1, FullName = "Juan Pérez", Email = "juan.perez@example.com", IsActiveUser = true },
+                new User { Id = 2, FullName = "María García", Email = "maria.garcia@example.com", IsActiveUser = true },
+                new User { Id = 3, FullName = "Carlos López", Email = "carlos.lopez@example.com", IsActiveUser = true }
+            };
+        }
+        catch (Exception ex)
+        {
+            await JSRuntime.InvokeVoidAsync("console.error", "Error loading users:", ex.Message);
+        }
+    }
+
+    public void ShowCreateModal()
+    {
+        isEditMode = false;
+        originalTask = null;
+        taskModel = new TaskModel();
+        errorMessage = string.Empty;
+        isVisible = true;
+        StateHasChanged();
+    }
+
+    public void ShowEditModal(TaskItem task)
+    {
+        isEditMode = true;
+        originalTask = task;
+        taskModel = new TaskModel
+        {
+            Id = task.Id,
+            Title = task.Title,
+            Description = task.Description,
+            Status = task.Status,
+            Priority = task.Priority,
+            DueDate = task.DueDate,
+            AssignedUserId = task.AssignedUserId,
+            Notes = task.Notes,
+            ProgressPercentage = task.ProgressPercentage
+        };
+        errorMessage = string.Empty;
+        isVisible = true;
+        StateHasChanged();
+    }
+
+    private void CloseModal()
+    {
+        isVisible = false;
+        errorMessage = string.Empty;
+        StateHasChanged();
+    }
+
+    private async Task SaveTask()
+    {
+        try
+        {
+            isSaving = true;
+            errorMessage = string.Empty;
+
+            var task = new TaskItem
+            {
+                Id = taskModel.Id,
+                Title = taskModel.Title,
+                Description = taskModel.Description,
+                Status = taskModel.Status,
+                Priority = taskModel.Priority,
+                DueDate = taskModel.DueDate,
+                AssignedUserId = taskModel.AssignedUserId,
+                Notes = taskModel.Notes,
+                ProgressPercentage = taskModel.ProgressPercentage
+            };
+
+            if (isEditMode)
+            {
+                await TaskService.UpdateTaskAsync(task);
+            }
+            else
+            {
+                await TaskService.CreateTaskAsync(task);
+            }
+
+            CloseModal();
+            await OnTaskSaved.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task DeleteTask()
+    {
+        if (originalTask == null) return;
+
+        var confirmed = await JSRuntime.InvokeAsync<bool>("confirm", 
+            $"¿Estás seguro de que deseas eliminar la tarea '{originalTask.Title}'?");
+        
+        if (confirmed)
+        {
+            try
+            {
+                await TaskService.DeleteTaskAsync(originalTask.Id);
+                CloseModal();
+                await OnTaskDeleted.InvokeAsync();
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+            }
+        }
+    }
+
+    private void OnProgressChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var progress))
+        {
+            taskModel.ProgressPercentage = progress;
+            
+            // Auto-actualizar estado basado en progreso
+            if (progress == 100 && taskModel.Status != Domain.Enums.TaskStatus.Completed)
+            {
+                taskModel.Status = Domain.Enums.TaskStatus.Completed;
+            }
+            else if (progress > 0 && progress < 100 && taskModel.Status == Domain.Enums.TaskStatus.Pending)
+            {
+                taskModel.Status = Domain.Enums.TaskStatus.InProgress;
+            }
+            
+            StateHasChanged();
+        }
+    }
+
+    // Modelo para el formulario con validaciones
+    public class TaskModel
+    {
+        public int Id { get; set; }
+
+        [Required(ErrorMessage = "El título es requerido")]
+        [StringLength(200, ErrorMessage = "El título no puede exceder 200 caracteres")]
+        public string Title { get; set; } = string.Empty;
+
+        [StringLength(1000, ErrorMessage = "La descripción no puede exceder 1000 caracteres")]
+        public string? Description { get; set; }
+
+        public Domain.Enums.TaskStatus Status { get; set; } = Domain.Enums.TaskStatus.Pending;
+
+        public TaskPriority Priority { get; set; } = TaskPriority.Medium;
+
+        public DateTime? DueDate { get; set; }
+
+        public int? AssignedUserId { get; set; }
+
+        public string? Notes { get; set; }
+
+        [Range(0, 100, ErrorMessage = "El progreso debe estar entre 0 y 100")]
+        public int ProgressPercentage { get; set; } = 0;
+    }
+}
+
+<style>
+    .modal {
+        background-color: rgba(0, 0, 0, 0.5);
+    }
+
+    .form-range::-webkit-slider-thumb {
+        background: #0d6efd;
+    }
+
+    .form-range::-moz-range-thumb {
+        background: #0d6efd;
+        border: none;
+    }
+
+    .modal-backdrop {
+        z-index: 1040;
+    }
+
+    .modal {
+        z-index: 1050;
+    }
+</style>
